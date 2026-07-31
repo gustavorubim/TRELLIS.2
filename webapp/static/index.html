@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07100f">
+  <title>TRELLIS Studio · Image to 3D</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="TRELLIS Studio home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>TRELLIS <strong>STUDIO</strong></span>
+      </a>
+      <div class="engine-status"><span></span> Windows CUDA · 512 profile</div>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">MICROSOFT TRELLIS.2-4B</p>
+      <h1>Turn one image into<br><em>a 3D object.</em></h1>
+      <p class="lede">Drop a clean object image, watch each GPU stage, then orbit the finished mesh and download it.</p>
+    </section>
+
+    <section class="workspace" aria-label="Image to 3D workspace">
+      <article class="panel input-panel">
+        <div class="panel-heading">
+          <span class="step-number">01</span>
+          <div><p class="label">SOURCE</p><h2>Drop an image</h2></div>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop an object image or browse files">
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <img id="image-preview" class="image-preview" alt="Selected source preview" hidden>
+          <div id="drop-prompt" class="drop-prompt">
+            <div class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+            </div>
+            <strong>Drop your image here</strong>
+            <span>or click to browse · PNG, JPG, WEBP · 24 MB max</span>
+          </div>
+          <button id="replace-button" class="replace-button" type="button" hidden>Replace image</button>
+        </div>
+
+        <div class="sample-row" aria-label="Sample images">
+          <span>TRY A SAMPLE</span>
+          <button class="sample-button" type="button" data-sample="robot">Retro robot</button>
+          <button class="sample-button" type="button" data-sample="teapot">Blue teapot</button>
+          <button class="sample-button" type="button" data-sample="mantis">Clockwork mantis</button>
+          <button class="sample-button" type="button" data-sample="camper">Lunar camper</button>
+          <button class="sample-button" type="button" data-sample="submarine">Turtle submarine</button>
+          <button class="sample-button" type="button" data-sample="owl">Owl courier</button>
+        </div>
+
+        <div class="settings-row">
+          <label>Seed <input id="seed" type="number" min="0" max="2147483647" value="42"></label>
+          <label>Quality
+            <select id="steps">
+              <option value="4">Draft · 4 steps</option>
+              <option value="8" selected>Balanced · 8 steps</option>
+              <option value="12">Detailed · 12 steps</option>
+              <option value="16">High · 16 steps</option>
+            </select>
+          </label>
+        </div>
+
+        <button id="process-button" class="process-button" type="button" disabled>
+          <span class="button-label">Process image</span>
+          <span class="button-arrow" aria-hidden="true">→</span>
+        </button>
+        <p id="input-message" class="input-message" aria-live="polite">Transparent PNGs work best; flat white or chroma-green backgrounds are removed automatically.</p>
+      </article>
+
+      <article class="panel output-panel">
+        <div class="panel-heading output-heading">
+          <span class="step-number">02</span>
+          <div><p class="label">RESULT</p><h2>Explore the object</h2></div>
+          <span id="result-badge" class="result-badge">WAITING</span>
+        </div>
+
+        <div class="viewer-wrap">
+          <model-viewer id="model-viewer" camera-controls auto-rotate shadow-intensity="1.1" shadow-softness="0.8" exposure="1.05" environment-image="neutral" interaction-prompt="auto" alt="Generated 3D object"></model-viewer>
+          <div id="viewer-empty" class="viewer-empty">
+            <div class="wire-object" aria-hidden="true"><span></span><span></span><span></span></div>
+            <strong>Your object will appear here</strong>
+            <span>Drag to orbit · scroll to zoom</span>
+          </div>
+          <div class="viewer-controls" aria-hidden="true"><span>↻ ORBIT</span><span>＋ ZOOM</span></div>
+        </div>
+
+        <section id="progress-card" class="progress-card" aria-live="polite">
+          <div class="progress-copy">
+            <div><p id="stage-label" class="label">READY</p><strong id="stage-message">Choose an image to begin</strong></div>
+            <span id="progress-value">0%</span>
+          </div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+          <ol id="stage-list" class="stage-list">
+            <li data-stage="preparing"><span></span>Prepare</li>
+            <li data-stage="loading"><span></span>Load model</li>
+            <li data-stage="generating"><span></span>Generate</li>
+            <li data-stage="exporting_glb"><span></span>Bake GLB</li>
+            <li data-stage="exporting_stl"><span></span>Convert STL</li>
+          </ol>
+        </section>
+
+        <div class="downloads">
+          <a id="download-glb" class="download-button disabled" aria-disabled="true">
+            <span><strong>GLB</strong><small>Textured · browser-ready</small></span><b>↓</b>
+          </a>
+          <a id="download-stl" class="download-button secondary disabled" aria-disabled="true">
+            <span><strong>STL</strong><small>Geometry · print/CAD</small></span><b>↓</b>
+          </a>
+        </div>
+        <p id="mesh-stats" class="mesh-stats">STL stores geometry only; color and PBR textures remain in the GLB.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

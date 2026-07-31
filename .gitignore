@@ -201,6 +201,13 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
+# Local TRELLIS web-app jobs and uploads
+outputs/*.glb
+outputs/*.stl
+outputs/*.json
+outputs/webapp/
+outputs/webapp-smoke/
+
 # Marimo
 marimo/_static/
 marimo/_lsp/

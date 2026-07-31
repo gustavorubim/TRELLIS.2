@@ -1,4 +1,5 @@
 from typing import *
+import os
 import torch
 import torch.nn as nn
 import numpy as np
@@ -86,7 +87,20 @@ class Trellis2ImageTo3DPipeline(Pipeline):
         Args:
             path (str): The path to the model. Can be either local path or a Hugging Face repository.
         """
-        pipeline = super().from_pretrained(path, config_file)
+        original_model_names = cls.model_names_to_load
+        if os.environ.get('TRELLIS_MODEL_PROFILE', '').lower() == '512':
+            cls.model_names_to_load = [
+                'sparse_structure_flow_model',
+                'sparse_structure_decoder',
+                'shape_slat_flow_model_512',
+                'shape_slat_decoder',
+                'tex_slat_flow_model_512',
+                'tex_slat_decoder',
+            ]
+        try:
+            pipeline = super().from_pretrained(path, config_file)
+        finally:
+            cls.model_names_to_load = original_model_names
         args = pipeline._pretrained_args
 
         pipeline.sparse_structure_sampler = getattr(samplers, args['sparse_structure_sampler']['name'])(**args['sparse_structure_sampler']['args'])
@@ -101,8 +115,16 @@ class Trellis2ImageTo3DPipeline(Pipeline):
         pipeline.shape_slat_normalization = args['shape_slat_normalization']
         pipeline.tex_slat_normalization = args['tex_slat_normalization']
 
-        pipeline.image_cond_model = getattr(image_feature_extractor, args['image_cond_model']['name'])(**args['image_cond_model']['args'])
-        pipeline.rembg_model = getattr(rembg, args['rembg_model']['name'])(**args['rembg_model']['args'])
+        image_cond_args = dict(args['image_cond_model']['args'])
+        if dino_model := os.environ.get('TRELLIS_DINOV3_MODEL'):
+            image_cond_args['model_name'] = dino_model
+        pipeline.image_cond_model = getattr(image_feature_extractor, args['image_cond_model']['name'])(**image_cond_args)
+
+        disable_rembg = os.environ.get('TRELLIS_DISABLE_REMBG', '').lower() in {'1', 'true', 'yes'}
+        if disable_rembg:
+            pipeline.rembg_model = None
+        else:
+            pipeline.rembg_model = getattr(rembg, args['rembg_model']['name'])(**args['rembg_model']['args'])
         
         pipeline.low_vram = args.get('low_vram', True)
         pipeline.default_pipeline_type = args.get('default_pipeline_type', '1024_cascade')
@@ -141,6 +163,11 @@ class Trellis2ImageTo3DPipeline(Pipeline):
         if has_alpha:
             output = input
         else:
+            if self.rembg_model is None:
+                raise ValueError(
+                    "This image has no transparency, but background removal is disabled. "
+                    "Use an RGBA image with a transparent background or unset TRELLIS_DISABLE_REMBG."
+                )
             input = input.convert('RGB')
             if self.low_vram:
                 self.rembg_model.to(self.device)
